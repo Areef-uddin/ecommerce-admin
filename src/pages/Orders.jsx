@@ -89,7 +89,7 @@ export default function Orders() {
         location: locationOverride !== null ? locationOverride : customLocation,
         note: noteOverride !== null ? noteOverride : customNote,
       };
-      const res = await api.post(`/orders/orders/${orderId}/simulate_tracking/`, payload);
+      const res = await api.post(`/orders/orders/${orderId}/update_status/`, payload);
       const updatedOrder = res.data.order;
       setOrders(orders.map(o => o.id === orderId ? updatedOrder : o));
       if (viewingOrder && viewingOrder.id === orderId) {
@@ -113,7 +113,11 @@ export default function Orders() {
   const handleResetSimulation = async (orderId) => {
     try {
       setUpdatingStatus(true);
-      const res = await api.post(`/orders/orders/${orderId}/reset_demo_tracking/`);
+      const res = await api.post(`/orders/orders/${orderId}/update_status/`, {
+        status: 'Order Placed',
+        location: 'Bengaluru Fulfillment Center',
+        note: 'Order fulfillment status re-synced.'
+      });
       const updatedOrder = res.data.order;
       setOrders(orders.map(o => o.id === orderId ? updatedOrder : o));
       if (viewingOrder && viewingOrder.id === orderId) {
@@ -148,7 +152,7 @@ export default function Orders() {
         <div>
           <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#0F172A', margin: 0 }}>Orders & Tracking</h2>
           <p style={{ fontSize: '13px', color: '#64748B', margin: '4px 0 0 0' }}>
-            Manage customer orders and simulate live dummy courier delivery lifecycle
+            Manage customer orders, logistics carriers, shipment tracking, and delivery fulfillment
           </p>
         </div>
         <button
@@ -302,7 +306,7 @@ export default function Orders() {
                         className="btn-secondary"
                         style={{ padding: '6px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
                       >
-                        <Eye size={14} /> View & Manage
+                        <Eye size={14} /> View & Simulate
                       </button>
                     </td>
                   </tr>
@@ -336,15 +340,16 @@ export default function Orders() {
                   <span style={{
                     fontSize: '11px',
                     fontWeight: '800',
-                    background: '#E0F2FE',
-                    color: '#0369A1',
-                    padding: '3px 10px',
+                    background: '#ECFDF5',
+                    color: '#059669',
+                    border: '1px solid #A7F3D0',
+                    padding: '3px 8px',
                     borderRadius: '12px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '4px'
                   }}>
-                    <Truck size={12} /> EXPRESS LOGISTICS
+                    <Truck size={12} /> FULFILLMENT ACTIVE
                   </span>
                 </div>
                 <span style={{ fontSize: '12px', color: '#64748B' }}>
@@ -371,10 +376,10 @@ export default function Orders() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <div>
                     <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Truck size={18} color="#E91E63" /> Order Fulfillment & Logistics Management
+                      <Truck size={18} color="#E91E63" /> Order Fulfillment & Shipment Tracking
                     </h4>
                     <p style={{ fontSize: '12px', color: '#64748B', margin: '2px 0 0 0' }}>
-                      Update shipment milestones, dispatch hub location, and broadcast live tracking updates to customer.
+                      Manage logistics carrier, update delivery checkpoints, and advance fulfillment stages.
                     </p>
                   </div>
                   <button
@@ -394,7 +399,7 @@ export default function Orders() {
                       gap: '6px'
                     }}
                   >
-                    <RotateCcw size={13} /> Reset Workflow
+                    <RotateCcw size={13} /> Re-sync Milestones
                   </button>
                 </div>
                 {/* Tracking ID and Courier Badge */}
@@ -412,10 +417,10 @@ export default function Orders() {
                     <span style={{ fontSize: '11px', color: '#64748B', display: 'block', fontWeight: '600' }}>TRACKING NUMBER</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
                       <strong style={{ fontSize: '14px', color: '#0284C7', fontFamily: 'monospace' }}>
-                        {viewingOrder.tracking_number || viewingOrder.shipment?.tracking_number || `EXP${String(viewingOrder.order_number || viewingOrder.id).replace('#', '')}`}
+                        {viewingOrder.tracking_number || viewingOrder.shipment?.tracking_number || `SH-EXP-${100000 + viewingOrder.id}`}
                       </strong>
                       <button
-                        onClick={() => copyToClipboard(viewingOrder.tracking_number || `EXP${String(viewingOrder.order_number || viewingOrder.id).replace('#', '')}`)}
+                        onClick={() => copyToClipboard(viewingOrder.tracking_number || viewingOrder.shipment?.tracking_number || `SH-EXP-${100000 + viewingOrder.id}`)}
                         style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748B' }}
                         title="Copy Tracking ID"
                       >
@@ -426,7 +431,7 @@ export default function Orders() {
                   <div>
                     <span style={{ fontSize: '11px', color: '#64748B', display: 'block', fontWeight: '600' }}>LOGISTICS PARTNER</span>
                     <span style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B' }}>
-                      {(viewingOrder.shipment?.courier_name || 'StyleHub Express').replace(/\(Demo.*?\)/g, '').trim()}
+                      {viewingOrder.shipment?.courier_name || 'StyleHub Express'}
                     </span>
                   </div>
                   <div>
@@ -442,18 +447,14 @@ export default function Orders() {
                   <div>
                     <span style={{ fontSize: '11px', color: '#64748B', display: 'block', fontWeight: '600' }}>ESTIMATED DELIVERY</span>
                     <span style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B' }}>
-                      {viewingOrder.estimated_delivery && viewingOrder.estimated_delivery !== '31 Oct - 03 Nov'
-                        ? viewingOrder.estimated_delivery
-                        : (viewingOrder.shipment?.estimated_delivery && viewingOrder.shipment?.estimated_delivery !== '31 Oct - 03 Nov'
-                            ? viewingOrder.shipment.estimated_delivery
-                            : '3 - 5 Business Days')}
+                      {viewingOrder.estimated_delivery || '3-5 Business Days'}
                     </span>
                   </div>
                 </div>
                 {/* 7 Tracking Stages Stepper Buttons */}
                 <div style={{ marginBottom: '16px' }}>
                   <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '8px' }}>
-                    Fulfillment Progression Stage:
+                    Select Tracking Stage (1-Click Progression):
                   </span>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: '6px' }}>
                     {TRACKING_STAGES.map((step, idx) => {
@@ -558,10 +559,10 @@ export default function Orders() {
                       gap: '6px'
                     }}
                   >
-                    <Play size={13} /> Dispatch to Next Stage
+                    <Play size={13} /> Advance to Next Stage
                   </button>
                   <span style={{ fontSize: '11px', color: '#64748B' }}>
-                    Milestones and status updates synchronize with the customer app in real-time.
+                    Advancing status automatically syncs customer order tracking and notifications.
                   </span>
                 </div>
                 {/* Milestone Audit Timeline inside modal */}
