@@ -1,10 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Mail, Phone, Calendar, RefreshCw } from 'lucide-react';
+import { Users, Mail, Phone, Calendar, RefreshCw, Wallet } from 'lucide-react';
 import api from '../api';
 
 export default function Customers() {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [walletBusyId, setWalletBusyId] = useState(null);
+
+  const handleWalletAdjust = async (customer, action) => {
+    const label = action === 'credit' ? 'Credit (Add)' : 'Debit (Deduct)';
+    const amountStr = window.prompt(`${label} wallet amount (₹) for ${customer.full_name} (Current: ₹${Number(customer.wallet_balance || 0).toFixed(2)}):`);
+    if (!amountStr) return;
+    const amount = Number(amountStr);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert('Please enter a valid amount greater than 0.');
+      return;
+    }
+    const note = window.prompt(`Optional note for ${action}:`, `Admin ${action}`) || '';
+    try {
+      setWalletBusyId(customer.id);
+      await api.post(`/auth/admin/customers/${customer.id}/wallet/`, { action, amount, note });
+      await fetchCustomers(false);
+    } catch (err) {
+      alert(err.response?.data?.detail || `Could not ${action} wallet.`);
+    } finally {
+      setWalletBusyId(null);
+    }
+  };
 
   useEffect(() => {
     fetchCustomers(true);
@@ -46,20 +68,22 @@ export default function Customers() {
               <th>Email</th>
               <th>Phone</th>
               <th>Orders</th>
+              <th>Wallet</th>
               <th>Member Since</th>
               <th>Status</th>
+              <th>Wallet Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
+                <td colSpan="8" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
                   Loading registered customer profiles...
                 </td>
               </tr>
             ) : customers.length === 0 ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
+                <td colSpan="8" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
                   No customer accounts registered yet.
                 </td>
               </tr>
@@ -79,6 +103,7 @@ export default function Customers() {
                   <td style={{ color: '#475569' }}>{c.email}</td>
                   <td style={{ color: '#475569' }}>{c.phone}</td>
                   <td><strong style={{ color: '#E91E63' }}>{c.orders_count}</strong></td>
+                  <td><strong style={{ color: '#0F172A' }}>₹{Number(c.wallet_balance || 0).toFixed(2)}</strong></td>
                   <td style={{ fontSize: '13px', color: '#64748B' }}>{c.joined}</td>
                   <td>
                     <span style={{
@@ -91,6 +116,26 @@ export default function Customers() {
                     }}>
                       ● {c.status}
                     </span>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        className="btn-secondary"
+                        disabled={walletBusyId === c.id}
+                        onClick={() => handleWalletAdjust(c, 'credit')}
+                        style={{ padding: '5px 10px', fontSize: '12px', color: '#059669', borderColor: '#A7F3D0' }}
+                      >
+                        + Credit
+                      </button>
+                      <button
+                        className="btn-secondary"
+                        disabled={walletBusyId === c.id}
+                        onClick={() => handleWalletAdjust(c, 'debit')}
+                        style={{ padding: '5px 10px', fontSize: '12px', color: '#DC2626', borderColor: '#FECACA' }}
+                      >
+                        - Debit
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
