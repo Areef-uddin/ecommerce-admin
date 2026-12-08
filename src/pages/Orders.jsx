@@ -179,19 +179,26 @@ export default function Orders() {
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="admin-table">
-              <thead><tr><th>Return / Order</th><th>Customer & Item</th><th>Reason</th><th>Refund</th><th>Status</th><th>Action</th></tr></thead>
+              <thead><tr><th>Return / Order</th><th>Customer & Item</th><th>Reason & Details</th><th>Resolution & Refund</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>{returnRequests.map((r) => (
                 <tr key={r.id}>
                   <td>#{r.id}<br /><small>{r.order_number}</small></td>
                   <td>{r.customer_name}<br /><small>{r.product_name}</small></td>
-                  <td>{r.reason}<br /><small>{r.pickup_type}</small></td>
-                  <td>₹{Number(r.refund_amount || 0).toFixed(2)}<br /><small>{r.payment_method}</small></td>
+                  <td>
+                    {r.reason}
+                    {r.issue_description && <><br /><small style={{ color: '#475569' }}>{r.issue_description}</small></>}
+                    <br /><small>{r.pickup_type}{r.pickup_date ? ` • ${r.pickup_date}` : ''}{r.pickup_time_slot ? ` (${r.pickup_time_slot})` : ''}</small>
+                  </td>
+                  <td>
+                    <strong>{r.resolution_type || 'Refund'}</strong> • ₹{Number(r.refund_amount || 0).toFixed(2)}<br />
+                    <small>{r.refund_method || r.payment_method}{r.refund_account_details ? ` (${r.refund_account_details})` : ''}</small>
+                  </td>
                   <td>
                     {r.status}<br />
                     <small>{r.timeline?.[r.timeline.length - 1]?.note || 'Awaiting review'}</small>
                   </td>
                   <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {!['Refund Processed', 'Rejected'].includes(r.status) && <>
+                    {!['Refund Processed', 'Rejected', 'Cancelled'].includes(r.status) && <>
                       {r.status === 'Initiated' && !String(r.pickup_type).toLowerCase().startsWith('drop') && <button disabled={updatingReturnId === r.id} onClick={() => handleReturnStatus(r, 'Pickup Scheduled')} className="btn-secondary">Schedule pickup</button>}
                       {(r.status === 'Pickup Scheduled' || (r.status === 'Initiated' && String(r.pickup_type).toLowerCase().startsWith('drop'))) && <button disabled={updatingReturnId === r.id} onClick={() => handleReturnStatus(r, 'Pickup Received')} className="btn-secondary">Confirm item received</button>}
                       {(r.status === 'Pickup Received' || r.status === 'Refund Pending') && <button disabled={updatingReturnId === r.id} onClick={() => handleReturnStatus(r, 'Refund Processed')} className="btn-primary">{updatingReturnId === r.id ? 'Checking…' : r.status === 'Refund Pending' ? 'Check Razorpay status' : (r.payment_method === 'Razorpay' ? 'Process Razorpay refund' : 'Confirm manual refund')}</button>}
