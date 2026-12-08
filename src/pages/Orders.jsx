@@ -188,6 +188,7 @@ export default function Orders() {
                     {r.reason}
                     {r.issue_description && <><br /><small style={{ color: '#475569' }}>{r.issue_description}</small></>}
                     <br /><small>{r.pickup_type}{r.pickup_date ? ` • ${r.pickup_date}` : ''}{r.pickup_time_slot ? ` (${r.pickup_time_slot})` : ''}</small>
+                    {r.pickup_address && <><br /><small style={{ color: '#64748B' }}>Pickup: {r.pickup_address}</small></>}
                   </td>
                   <td>
                     <strong>{r.resolution_type || 'Refund'}</strong> • ₹{Number(r.refund_amount || 0).toFixed(2)}<br />
