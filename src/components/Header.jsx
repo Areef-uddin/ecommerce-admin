@@ -28,7 +28,7 @@ export default function Header({ title, subtitle }) {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <a
-          href="https://ecommerce-backened-jsiy.onrender.com/admin/"
+          href={`${window.location.origin}/admin/`}
           target="_blank"
           rel="noreferrer"
           style={{

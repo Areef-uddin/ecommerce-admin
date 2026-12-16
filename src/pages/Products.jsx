@@ -4,8 +4,11 @@ import api from '../api';
 
 const resolveImageUrl = (url) => {
   if (!url) return 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?w=200';
+  if (url.includes('onrender.com/media/')) {
+    return `${window.location.origin}/media/${url.split('/media/').pop()}`;
+  }
   if (url.startsWith('/media/') || url.startsWith('media/')) {
-    return `https://ecommerce-backened-jsiy.onrender.com/${url.replace(/^\/+/, '')}`;
+    return `${window.location.origin}/${url.replace(/^\/+/, '')}`;
   }
   return url;
 };
