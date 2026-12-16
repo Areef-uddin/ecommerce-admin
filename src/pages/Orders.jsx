@@ -77,7 +77,27 @@ export default function Orders() {
       await fetchReturns();
       await fetchOrders(false);
     } catch (err) {
-      alert(err.response?.data?.detail || 'Could not update return request');
+      const msg = err.response?.data?.detail || 'Could not update return request';
+      if (
+        isRazorpay &&
+        nextStatus === 'Refund Processed' &&
+        err.response?.status === 502 &&
+        window.confirm(`${msg}\n\nDo you want to mark this refund as manually processed instead?`)
+      ) {
+        try {
+          await api.post(`/orders/returns/${returnRequest.id}/update_status/`, {
+            status: 'Refund Processed',
+            manual_refund_confirmed: true,
+          });
+          await fetchReturns();
+          await fetchOrders(false);
+          return;
+        } catch (manualErr) {
+          alert(manualErr.response?.data?.detail || 'Could not confirm manual refund');
+        }
+      } else {
+        alert(msg);
+      }
     } finally {
       setUpdatingReturnId(null);
     }
