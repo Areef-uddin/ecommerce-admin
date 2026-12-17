@@ -4,9 +4,6 @@ import api from '../api';
 
 const resolveImageUrl = (url) => {
   if (!url) return 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400';
-  if (url.includes('onrender.com/media/')) {
-    return `${window.location.origin}/media/${url.split('/media/').pop()}`;
-  }
   if (url.startsWith('/media/') || url.startsWith('media/')) {
     return `${window.location.origin}/${url.replace(/^\/+/, '')}`;
   }
