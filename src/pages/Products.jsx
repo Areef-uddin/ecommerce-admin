@@ -24,7 +24,7 @@ export default function Products() {
   const [submitting, setSubmitting] = useState(false);
 
   const fileInputRef = useRef(null);
-  const [imagePreview, setImagePreview] = useState('');
+  const [imageUrlInput, setImageUrlInput] = useState('');
 
   // Clean Form State with no hardcoded dummy data
   const [formData, setFormData] = useState({
@@ -37,10 +37,13 @@ export default function Products() {
     rating: 4.5,
     is_trending: false,
     is_new_arrival: false,
-    image_url: '',
+    images: [],
   });
 
   const handleOpenEditModal = (p) => {
+    const existingImages = Array.isArray(p.images) && p.images.length > 0
+      ? p.images.map((img) => img.image_url).filter(Boolean)
+      : (p.primary_image ? [p.primary_image] : []);
     setEditingProduct(p);
     setFormData({
       name: p.name || '',
@@ -52,9 +55,9 @@ export default function Products() {
       rating: p.rating || 4.5,
       is_trending: !!p.is_trending,
       is_new_arrival: !!p.is_new_arrival,
-      image_url: p.primary_image || '',
+      images: existingImages,
     });
-    setImagePreview(resolveImageUrl(p.primary_image));
+    setImageUrlInput('');
     setShowAddModal(true);
   };
 
@@ -99,16 +102,42 @@ export default function Products() {
   };
 
   const handleFileUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64Data = reader.result;
-        setFormData(prev => ({ ...prev, image_url: base64Data }));
-        setImagePreview(base64Data);
+        if (base64Data) {
+          setFormData((prev) => ({ ...prev, images: [...prev.images, base64Data] }));
+        }
       };
       reader.readAsDataURL(file);
-    }
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    setFormData((prev) => ({ ...prev, images: [...prev.images, trimmed] }));
+    setImageUrlInput('');
+  };
+
+  const handleRemoveImage = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleMoveImage = (index, direction) => {
+    const target = index + direction;
+    setFormData((prev) => {
+      if (target < 0 || target >= prev.images.length) return prev;
+      const next = [...prev.images];
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...prev, images: next };
+    });
   };
 
   const handleDelete = async (id) => {
@@ -136,7 +165,8 @@ export default function Products() {
         rating: parseFloat(formData.rating) || 4.5,
         is_trending: formData.is_trending,
         is_new_arrival: formData.is_new_arrival,
-        image_url: formData.image_url || '',
+        images: formData.images,
+        image_url: formData.images[0] || '',
       };
 
       if (editingProduct) {
@@ -157,9 +187,9 @@ export default function Products() {
         rating: 4.5,
         is_trending: false,
         is_new_arrival: false,
-        image_url: '',
+        images: [],
       });
-      setImagePreview('');
+      setImageUrlInput('');
       if (fileInputRef.current) fileInputRef.current.value = '';
       await fetchProducts();
     } catch (err) {
@@ -232,9 +262,9 @@ export default function Products() {
               rating: 4.5,
               is_trending: false,
               is_new_arrival: false,
-              image_url: '',
+              images: [],
             });
-            setImagePreview('');
+            setImageUrlInput('');
             setShowAddModal(true);
           }}
           className="btn-primary"
@@ -395,31 +425,33 @@ export default function Products() {
                 />
               </div>
 
-              {/* Dynamic Image Upload from Device or URL */}
+              {/* Dynamic Multi-Image Upload (1, 2, 3...) & Ordering */}
               <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label className="form-label" style={{ margin: 0 }}>Product Image</label>
-                  {imagePreview && (
+                  <label className="form-label" style={{ margin: 0 }}>
+                    Product Images ({formData.images.length} selected — shown in exact order in app)
+                  </label>
+                  {formData.images.length > 0 && (
                     <button
                       type="button"
                       onClick={() => {
-                        setFormData(prev => ({ ...prev, image_url: '' }));
-                        setImagePreview('');
+                        setFormData((prev) => ({ ...prev, images: [] }));
                         if (fileInputRef.current) fileInputRef.current.value = '';
                       }}
                       style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '12px', cursor: 'pointer', fontWeight: '700' }}
                     >
-                      Remove Photo
+                      Clear All
                     </button>
                   )}
                 </div>
 
-                {/* Upload Button */}
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '10px' }}>
+                {/* Multi-file Upload Button */}
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap' }}>
                   <input
                     type="file"
                     ref={fileInputRef}
                     accept="image/*"
+                    multiple
                     style={{ display: 'none' }}
                     onChange={handleFileUpload}
                   />
@@ -441,33 +473,86 @@ export default function Products() {
                     }}
                   >
                     <Upload size={16} color="#E11D48" />
-                    Upload from Device / Gallery
+                    Upload Images (1, 2, 3...)
                   </button>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>or enter image link below</span>
+                  <span style={{ fontSize: '12px', color: '#64748B' }}>or add image link below</span>
                 </div>
 
-                {/* URL Input & Live Preview */}
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                {/* URL Input + Add Button */}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
                   <input
                     type="text"
                     placeholder="https://example.com/product-image.jpg"
                     className="form-input"
-                    value={formData.image_url.startsWith('data:image') ? 'Uploaded image from device' : formData.image_url}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setFormData({ ...formData, image_url: val });
-                      setImagePreview(val);
-                    }}
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
                   />
-                  {imagePreview && (
-                    <img
-                      src={imagePreview}
-                      alt="Preview"
-                      style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover', border: '2px solid #E11D48', flexShrink: 0 }}
-                      onError={(e) => { e.target.style.display = 'none'; }}
-                    />
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    className="btn-secondary"
+                    style={{ padding: '9px 14px', fontSize: '12px', whiteSpace: 'nowrap' }}
+                  >
+                    + Add URL
+                  </button>
                 </div>
+
+                {/* Ordered Thumbnails Preview */}
+                {formData.images.length > 0 && (
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    {formData.images.map((imgSrc, idx) => (
+                      <div
+                        key={`${idx}-${imgSrc.slice(0, 24)}`}
+                        style={{
+                          position: 'relative',
+                          width: '84px',
+                          padding: '6px',
+                          borderRadius: '10px',
+                          border: idx === 0 ? '2px solid #E11D48' : '1px solid #CBD5E1',
+                          background: '#FFF',
+                          textAlign: 'center',
+                        }}
+                      >
+                        <img
+                          src={resolveImageUrl(imgSrc)}
+                          alt={`Product ${idx + 1}`}
+                          style={{ width: '70px', height: '70px', borderRadius: '6px', objectFit: 'cover' }}
+                        />
+                        <div style={{ fontSize: '10px', fontWeight: '700', color: idx === 0 ? '#E11D48' : '#475569', marginTop: '3px' }}>
+                          {idx === 0 ? '#1 Primary' : `#${idx + 1}`}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: '4px', marginTop: '4px' }}>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveImage(idx, -1)}
+                            title="Move Left"
+                            style={{ fontSize: '10px', padding: '1px 5px', border: '1px solid #CBD5E1', borderRadius: '4px', cursor: idx === 0 ? 'not-allowed' : 'pointer', background: '#F8FAFC' }}
+                          >
+                            ←
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === formData.images.length - 1}
+                            onClick={() => handleMoveImage(idx, 1)}
+                            title="Move Right"
+                            style={{ fontSize: '10px', padding: '1px 5px', border: '1px solid #CBD5E1', borderRadius: '4px', cursor: idx === formData.images.length - 1 ? 'not-allowed' : 'pointer', background: '#F8FAFC' }}
+                          >
+                            →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            title="Remove"
+                            style={{ fontSize: '10px', padding: '1px 5px', border: '1px solid #FECACA', borderRadius: '4px', cursor: 'pointer', background: '#FEF2F2', color: '#DC2626' }}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
